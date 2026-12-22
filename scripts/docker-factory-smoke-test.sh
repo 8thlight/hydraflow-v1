@@ -2,7 +2,7 @@
 # Smoke test for the factory image (Dockerfile.factory).
 #
 # Run INSIDE the image:
-#   docker run --rm --entrypoint bash ghcr.io/t-rav/hydraflow-factory:latest \
+#   docker run --rm --entrypoint bash ghcr.io/8thlight/hydraflow-factory:latest \
 #     /opt/hydraflow/scripts/docker-factory-smoke-test.sh
 #
 # Checks the things that actually break: the interpreter the entrypoint uses,

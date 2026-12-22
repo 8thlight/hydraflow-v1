@@ -37,12 +37,25 @@ on:
     branches: [main]
   workflow_dispatch:
 
-env:
-  IMAGE_NAME: ghcr.io/t-rav/hydraflow-factory
-  BASE_IMAGE: ghcr.io/t-rav/hydraflow-agent-base:latest
+# IMAGE_NAME and BASE_IMAGE are NOT set here. They were, as literals under the
+# previous owner, and the T-rav -> 8thlight transfer left every job pushing and
+# pulling a registry namespace this repository cannot reach (8thlight/hydraflow#43). Each job
+# derives them from `github.repository_owner` instead, in the step below —
+# byte-for-byte the form build-agent-image.yml already used, which is why that
+# workflow survived the same move. The lowercasing is load-bearing rather than
+# defensive: GHCR rejects an uppercase path, and this repo's own previous owner
+# was `T-rav`.
 
 permissions:
   contents: read
+
+# A `run:` block's DEFAULT shell is `bash -e {0}` — errexit WITHOUT pipefail, so
+# a piped gate reports the FILTER's status and a red suite reads as exit 0 (8thlight/hydraflow#74).
+# Naming `bash` here is what upgrades every run step in this file to
+# `bash --noprofile --norc -eo pipefail {0}`.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   build:
@@ -63,11 +76,42 @@ jobs:
             platform: linux/arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
+    permissions:
+      contents: read
+      # Read, not write: this job only INSPECTS the base manifest. Without it
+      # the inspect below is unauthenticated, and on a private repo a private
+      # package answers "unauthorized" — which `2>/dev/null` swallows and the
+      # skip branch then reports as the bootstrap case. The lane would stay
+      # green having built nothing, permanently, the moment the base starts
+      # publishing (8thlight/hydraflow#43).
+      packages: read
     steps:
+      - name: Set lowercase image names
+        run: |
+          OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_NAME=ghcr.io/${OWNER}/hydraflow-factory" >> "$GITHUB_ENV"
+          echo "BASE_IMAGE=ghcr.io/${OWNER}/hydraflow-agent-base:latest" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      # Fail-soft on purpose: a fork PR's token cannot read a private package
+      # and must not redden the whole lane at the login step. The step's
+      # outcome is deliberately NOT what the next step reads — the composite
+      # action hand-rolls a login precisely because composite steps cannot use
+      # `continue-on-error`, and gating on a manufactured `ok=` output would
+      # be re-deriving here what the inspect itself already reports. The
+      # inspect's own exit code is the authority, and it distinguishes
+      # "cannot read" from "arch absent" below.
+      - name: Log in to GHCR (read the base manifest)
+        continue-on-error: true
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       # BOOTSTRAP ONLY. Dockerfile.factory has no self-contained fallback — it
       # takes its venv and user from the base — so an arch the base does not
@@ -76,19 +120,35 @@ jobs:
       # defect, and it self-resolves: the base workflow's completion triggers
       # this one via `workflow_run`.
       #
-      # The skip is deliberately NARROW: it fires only when the registry says
-      # this exact platform is absent from the base manifest. It cannot become a
-      # quiet permanent hole, because the moment the base carries the arch the
-      # condition stops matching and the build runs.
+      # The skip is deliberately NARROW, and "narrow" needs three answers where
+      # this step used to give one. `2>/dev/null` made them identical: an
+      # unauthorised inspect and an unpublished base both produced "does not
+      # yet publish", a green job, and nothing built.
+      #
+      # A non-zero exit alone does not separate them — `manifest unknown` (the
+      # honest bootstrap case, and the live state until the base workflow's
+      # push job publishes for the first time) and `unauthorized` both exit
+      # non-zero. The error TEXT is what distinguishes them, so that is what is
+      # read, and anything the two patterns do not recognise fails loudly:
+      # an unfamiliar registry error is not evidence of a bootstrap.
       - name: Check the base publishes this architecture
         id: base
         run: |
-          if docker manifest inspect "${BASE_IMAGE}" 2>/dev/null \
-               | grep -q '"architecture": *"${{ matrix.arch }}"'; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
+          if manifest=$(docker manifest inspect "${BASE_IMAGE}" 2>&1); then
+            if printf '%s' "$manifest" | grep -q '"architecture": *"${{ matrix.arch }}"'; then
+              echo "available=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "available=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::${BASE_IMAGE} is readable but does not yet publish ${{ matrix.arch }} — skipping this leg until the base image workflow republishes as a manifest list. This is the documented bootstrap order, not a passing build."
+            fi
+          elif printf '%s' "$manifest" | grep -qiE 'manifest unknown|not found|no such manifest'; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${BASE_IMAGE} does not exist yet — skipping this leg. This is the documented bootstrap order: the base image workflow publishes its manifest first."
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::${BASE_IMAGE} does not yet publish ${{ matrix.arch }} — skipping this leg until the base image workflow republishes as a manifest list. This is the documented bootstrap order, not a passing build."
+            echo "::error::cannot READ ${BASE_IMAGE}, and the registry did not say it is absent. That is not the bootstrap case: the manifest may exist and be unreadable by this job's token. Check that the job holds \`packages: read\` and that the GHCR login above succeeded."
+            printf '%s\n' "$manifest"
+            exit 1
           fi
 
       - name: Build image
@@ -134,6 +194,12 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Set lowercase image names
+        run: |
+          OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_NAME=ghcr.io/${OWNER}/hydraflow-factory" >> "$GITHUB_ENV"
+          echo "BASE_IMAGE=ghcr.io/${OWNER}/hydraflow-agent-base:latest" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
@@ -199,6 +265,11 @@ jobs:
     permissions:
       packages: write
     steps:
+      - name: Set lowercase image name
+        run: |
+          OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_NAME=ghcr.io/${OWNER}/hydraflow-factory" >> "$GITHUB_ENV"
+
       - name: Download digests
         uses: actions/download-artifact@v4
         with:
@@ -217,10 +288,26 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create manifest list
-        working-directory: /tmp/digests
         run: |
+          # No `working-directory:` on purpose (8thlight/hydraflow#108). It is resolved BEFORE
+          # the step starts, so when the download matched nothing and never
+          # created /tmp/digests, the runner failed with "No such file or
+          # directory" and this guard — the one thing that could have said
+          # "found 0" — never ran. A check whose precondition is the thing it
+          # checks for is not a check.
+          mkdir -p /tmp/digests
+          cd /tmp/digests
           count=$(ls -1 | wc -l)
-          echo "digests found: $count"; ls -1
+          echo "digests found: $count"; ls -1 || true
+          if [ "$count" -eq 0 ]; then
+            # Every push leg skipped: the base image has not published this
+            # architecture yet. That is the documented bootstrap ORDER, not a
+            # failure, and it resolves itself on the next trigger once the
+            # base publishes. Red here trains operators to ignore this
+            # workflow's reds.
+            echo "::notice::no digests were published — every push leg skipped because the base image is not available yet. This is the documented bootstrap order; nothing to merge, and the next run after the base publishes will build a full manifest."
+            exit 0
+          fi
           if [ "$count" -ne 2 ]; then
             echo "::error::expected 2 digests (amd64, arm64), found $count — refusing to publish a partial manifest"
             exit 1

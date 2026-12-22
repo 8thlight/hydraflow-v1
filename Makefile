@@ -172,8 +172,8 @@ BLUE := \033[0;34m
 RESET := \033[0m
 
 # Docker agent image
-DOCKER_IMAGE ?= ghcr.io/t-rav/hydraflow-agent:latest
-DOCKER_BASE_IMAGE ?= ghcr.io/t-rav/hydraflow-agent-base:latest
+DOCKER_IMAGE ?= ghcr.io/8thlight/hydraflow-agent:latest
+DOCKER_BASE_IMAGE ?= ghcr.io/8thlight/hydraflow-agent-base:latest
 
 .PHONY: help run dev factory factory-service-install factory-service-uninstall env deps-heal dry-run clean clean-assets compact coverage cover gateway-coverage smoke test test-fast test-cov test-impacted test-ui lint lint-check lint-fix lint-ul typecheck security quality quality-unlocked quality-lite install install-plugins setup status ui ui-dev ui-clean ensure-labels ensure-hooks prep scaffold hot docker-build docker-ensure docker-test deps integration soak check-node-ui trust trust-adversarial auto-agent-adversarial post-merge-smoke stamp
 

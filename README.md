@@ -332,7 +332,7 @@ HydraFlow can run agents inside Docker containers for isolation. This requires b
 ### 1. Build the agent image
 
 ```bash
-docker build -f Dockerfile.agent -t ghcr.io/t-rav/hydraflow-agent:latest .
+docker build -f Dockerfile.agent -t ghcr.io/8thlight/hydraflow-agent:latest .
 ```
 
 ### 2. Enable Docker mode

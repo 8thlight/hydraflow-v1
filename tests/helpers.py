@@ -396,7 +396,7 @@ class ConfigFactory:
         # own dedicated tests (test_config_staging_promotion, test_*_base_branch,
         # test_staging_promotion_loop) that set this True explicitly.
         staging_enabled: bool = False,
-        docker_image: str = "ghcr.io/t-rav/hydraflow-agent:latest",
+        docker_image: str = "ghcr.io/8thlight/hydraflow-agent:latest",
         docker_cpu_limit: float = 2.0,
         docker_memory_limit: str = "4g",
         docker_pids_limit: int = 256,

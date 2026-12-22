@@ -5,10 +5,10 @@
 # heavy stages and rebuild in seconds:
 #
 #   docker build -f Dockerfile.agent \
-#     --build-arg BASE_IMAGE=ghcr.io/t-rav/hydraflow-agent-base:latest \
-#     -t ghcr.io/t-rav/hydraflow-agent:latest .
+#     --build-arg BASE_IMAGE=ghcr.io/8thlight/hydraflow-agent-base:latest \
+#     -t ghcr.io/8thlight/hydraflow-agent:latest .
 #
-# Test:  docker run --rm ghcr.io/t-rav/hydraflow-agent:latest bash /opt/hydraflow/docker-smoke-test.sh
+# Test:  docker run --rm ghcr.io/8thlight/hydraflow-agent:latest bash /opt/hydraflow/docker-smoke-test.sh
 
 # Global ARG — must be before the first FROM to be usable in FROM lines
 ARG BASE_IMAGE=default-base
