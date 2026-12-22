@@ -25,6 +25,8 @@ future pattern/regex edit cannot silently re-open the gap.
 
 from __future__ import annotations
 
+from zoneinfo import ZoneInfo
+
 import pytest
 
 from runner_utils import raise_if_credit_exhausted
@@ -44,11 +46,12 @@ def test_session_limit_is_classified_as_credit_exhaustion() -> None:
 
 
 def test_session_limit_resume_time_parses_hour_and_minutes() -> None:
-    # 5:50am MDT (June → UTC-6) == 11:50 UTC. Deterministic regardless of "now":
-    # the past-time roll-forward preserves the Denver wall-clock time.
+    # Compared in Denver time, not UTC: the UTC hour is 11 in summer and 12 in
+    # winter, while the roll-forward preserves the wall-clock time all year.
     resume = parse_credit_resume_time(SESSION_LIMIT_MSG)
     assert resume is not None
-    assert (resume.hour, resume.minute) == (11, 50)
+    local = resume.astimezone(ZoneInfo("America/Denver"))
+    assert (local.hour, local.minute) == (5, 50)
 
 
 def test_lightweight_runner_raises_credit_error_with_resume_time() -> None:
