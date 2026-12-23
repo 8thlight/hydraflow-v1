@@ -663,7 +663,11 @@ _ENV_STR_OVERRIDES: list[tuple[str, str, str]] = [
     ("bugsink_base_url", "HYDRAFLOW_BUGSINK_BASE_URL", ""),
     ("github_host", "HYDRAFLOW_GITHUB_HOST", "github.com"),
     ("test_command", "HYDRAFLOW_TEST_COMMAND", "make test"),
-    ("docker_image", "HYDRAFLOW_DOCKER_IMAGE", "ghcr.io/t-rav/hydraflow-agent:latest"),
+    (
+        "docker_image",
+        "HYDRAFLOW_DOCKER_IMAGE",
+        "ghcr.io/8thlight/hydraflow-agent:latest",
+    ),
     ("docker_network", "HYDRAFLOW_DOCKER_NETWORK", ""),
     ("changelog_file", "HYDRAFLOW_CHANGELOG_FILE", ""),
     ("release_tag_prefix", "HYDRAFLOW_RELEASE_TAG_PREFIX", "v"),
@@ -5809,7 +5813,7 @@ class HydraFlowConfig(
 
     # Docker isolation
     docker_image: str = Field(
-        default="ghcr.io/t-rav/hydraflow-agent:latest",
+        default="ghcr.io/8thlight/hydraflow-agent:latest",
         description="Docker image for agent containers",
     )
     docker_cpu_limit: float = Field(

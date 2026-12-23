@@ -47,7 +47,7 @@ class TestDockerConfigDefaults:
             workspace_base=tmp_path / "wt",
             state_file=tmp_path / "s.json",
         )
-        assert cfg.docker_image == "ghcr.io/t-rav/hydraflow-agent:latest"
+        assert cfg.docker_image == "ghcr.io/8thlight/hydraflow-agent:latest"
 
     def test_docker_cpu_limit_default(self, tmp_path: Path) -> None:
         cfg = HydraFlowConfig(
@@ -764,7 +764,7 @@ class TestDockerConfig:
             workspace_base=tmp_path / "wt",
             state_file=tmp_path / "s.json",
         )
-        assert cfg.docker_image == "ghcr.io/t-rav/hydraflow-agent:latest"
+        assert cfg.docker_image == "ghcr.io/8thlight/hydraflow-agent:latest"
 
     def test_docker_spawn_delay_default(self, tmp_path: Path) -> None:
         cfg = HydraFlowConfig(

@@ -21,6 +21,20 @@ on:
 
 permissions:
   contents: read
+  # The base-inputs check below asks the API which files this PR touches, and
+  # on a PRIVATE repo that needs a scope of its own. Public PR data needed
+  # none, so the transfer from the public repo turned a passing check into a
+  # 403 that reds in seconds (8thlight/hydraflow#43). ci.yml carries the same line for the same
+  # reason.
+  pull-requests: read
+
+# A `run:` block's DEFAULT shell is `bash -e {0}` — errexit WITHOUT pipefail, so
+# a piped gate reports the FILTER's status and a red suite reads as exit 0 (8thlight/hydraflow#74).
+# Naming `bash` here is what upgrades every run step in this file to
+# `bash --noprofile --norc -eo pipefail {0}`.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   build:
@@ -38,6 +52,17 @@ jobs:
             runner: ubuntu-24.04-arm
             platform: linux/arm64
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      # The workflow default carries `pull-requests: read` for the base-inputs
+      # check below; a job-level block replaces rather than merges, so both are
+      # restated here. `packages: read` is the addition: without it the cached
+      # base pull is unauthenticated and a private package answers
+      # "unauthorized", which reads here as "not published yet". The fallback
+      # is a full from-scratch build, so this is a slow lane rather than a
+      # blind one — but slow on every run, for a cache that is right there.
+      pull-requests: read
+      packages: read
     steps:
       - uses: actions/checkout@v4
 
@@ -73,6 +98,16 @@ jobs:
           fi
           echo "changed=${CHANGED}" >> "$GITHUB_OUTPUT"
           [ "$CHANGED" = "true" ] && echo "Base inputs changed — forcing full build" || true
+
+      # Fail-soft: a fork PR's token cannot read a private package, and that
+      # must fall through to the from-scratch build rather than redden.
+      - name: Log in to GHCR (pull the cached base)
+        continue-on-error: true
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check if base image is available
         id: base-check
@@ -142,6 +177,13 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     permissions:
+      # A job-level block REPLACES the workflow default rather than merging
+      # with it, so `packages: write` alone left `contents` at `none`. A public
+      # repo clones anonymously and this never showed; on the private repo
+      # `actions/checkout` answered "repository not found" and both arches of
+      # the push failed (run 34313010079), so the base manifest never
+      # published and every downstream image build took the skip branch.
+      contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
@@ -221,10 +263,26 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create manifest list
-        working-directory: /tmp/digests
         run: |
+          # No `working-directory:` on purpose (8thlight/hydraflow#108). It is resolved BEFORE
+          # the step starts, so when the download matched nothing and never
+          # created /tmp/digests, the runner failed with "No such file or
+          # directory" and this guard — the one thing that could have said
+          # "found 0" — never ran. A check whose precondition is the thing it
+          # checks for is not a check.
+          mkdir -p /tmp/digests
+          cd /tmp/digests
           count=$(ls -1 | wc -l)
-          echo "digests found: $count"; ls -1
+          echo "digests found: $count"; ls -1 || true
+          if [ "$count" -eq 0 ]; then
+            # Every push leg skipped: the base image has not published this
+            # architecture yet. That is the documented bootstrap ORDER, not a
+            # failure, and it resolves itself on the next trigger once the
+            # base publishes. Red here trains operators to ignore this
+            # workflow's reds.
+            echo "::notice::no digests were published — every push leg skipped because the base image is not available yet. This is the documented bootstrap order; nothing to merge, and the next run after the base publishes will build a full manifest."
+            exit 0
+          fi
           if [ "$count" -ne 2 ]; then
             echo "::error::expected 2 digests (amd64, arm64), found $count — refusing to publish a partial manifest"
             exit 1

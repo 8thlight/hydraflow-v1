@@ -8,8 +8,8 @@
 # rather than a full toolchain install:
 #
 #   docker build -f Dockerfile.factory \
-#     --build-arg BASE_IMAGE=ghcr.io/t-rav/hydraflow-agent-base:latest \
-#     -t ghcr.io/t-rav/hydraflow-factory:latest .
+#     --build-arg BASE_IMAGE=ghcr.io/8thlight/hydraflow-agent-base:latest \
+#     -t ghcr.io/8thlight/hydraflow-factory:latest .
 #
 # Run it:
 #
@@ -17,9 +17,9 @@
 #     -e HYDRAFLOW_GITHUB_REPO=owner/repo \
 #     -e GITHUB_TOKEN=... \
 #     -v hydraflow-data:/data \
-#     ghcr.io/t-rav/hydraflow-factory:latest
+#     ghcr.io/8thlight/hydraflow-factory:latest
 #
-# Smoke:  docker run --rm ghcr.io/t-rav/hydraflow-factory:latest --version
+# Smoke:  docker run --rm ghcr.io/8thlight/hydraflow-factory:latest --version
 #         (`--version` and `--help` are the ONLY flags; server.py answers
 #          both without touching config, logging or the event loop, which
 #          is exactly what makes them a usable smoke surface.)
@@ -29,7 +29,7 @@
 # image started without it boots and idles rather than working someone's repo by
 # accident.
 
-ARG BASE_IMAGE=ghcr.io/t-rav/hydraflow-agent-base:latest
+ARG BASE_IMAGE=ghcr.io/8thlight/hydraflow-agent-base:latest
 
 # ---------------------------------------------------------------------------
 # Stage 1: build the dashboard. `src/ui/dist` is a build artefact, not tracked,

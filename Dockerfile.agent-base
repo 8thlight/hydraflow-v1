@@ -3,7 +3,7 @@
 # Rebuilt only when system packages, CLIs, or Python dependencies change.
 # The agent image (Dockerfile.agent) layers on top of this.
 #
-# Build:  docker build -f Dockerfile.agent-base -t ghcr.io/t-rav/hydraflow-agent-base:latest .
+# Build:  docker build -f Dockerfile.agent-base -t ghcr.io/8thlight/hydraflow-agent-base:latest .
 
 # ---------------------------------------------------------------------------
 # Stage 1: base — system packages + Node.js + gh CLI + uv

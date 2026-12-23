@@ -6,6 +6,7 @@ import asyncio
 import subprocess
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -1594,15 +1595,16 @@ class TestParseCreditResumeTime:
 
     def test_parses_am_pm_with_minutes_and_tz(self) -> None:
         """Claude Code prints H:MM ('resets 5:50am'); the old regex only took
-        whole hours and returned None. 5:50am MDT (June, America/Denver UTC-6)
-        is 11:50 UTC — independent of 'now' because the roll-forward to the next
-        day preserves the wall-clock time.
+        whole hours and returned None. Compared in Denver time because the UTC
+        hour shifts with daylight saving, while the roll-forward to the next day
+        preserves the wall-clock time.
         """
         resume = parse_credit_resume_time(
             "You've hit your session limit · resets 5:50am (America/Denver)"
         )
         assert resume is not None
-        assert (resume.hour, resume.minute) == (11, 50)
+        local = resume.astimezone(ZoneInfo("America/Denver"))
+        assert (local.hour, local.minute) == (5, 50)
 
     def test_parses_am_pm_with_minutes_no_tz(self) -> None:
         """Minutes must be honoured even without a timezone suffix (local fallback)."""
